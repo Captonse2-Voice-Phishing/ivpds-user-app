@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AnalysisDetails, HistoryItem } from '../../api/types';
-import { Button, Card, Icon } from '../../components';
+import { Button, Card, Icon, Notice } from '../../components';
 import { CALL_SOURCE_LABELS, UNKNOWN_CALLER_LABEL } from '../../constants/calls';
 import { indicatorInfo } from '../../constants/indicators';
+import { displayLanguage } from '../../constants/languages';
 import { colors, spacing, touchTarget, typography } from '../../theme';
 import { formatDateTime, formatDuration, formatPercent } from '../../utils/format';
 
@@ -103,6 +104,13 @@ export function CallInfoCard({ call }: { call: HistoryItem }) {
         <InfoRow label="Thời lượng" value={formatDuration(call.durationSeconds)} />
       ) : null}
       <InfoRow label="Nguồn" value={CALL_SOURCE_LABELS[call.source] ?? call.source} />
+      <InfoRow label="Ngôn ngữ" value={displayLanguage(call.language, call.analysis?.language)} />
+      {call.analysis?.languageConfirmationRequired ? (
+        <Notice
+          tone="warning"
+          message="Hệ thống không chắc cuộc gọi nói tiếng gì nên đã phân tích bằng tiếng Việt. Nếu sai, hãy gửi lại và chọn đúng ngôn ngữ."
+        />
+      ) : null}
     </Card>
   );
 }

@@ -48,6 +48,7 @@ function historyItem(overrides: Partial<HistoryItem> = {}): HistoryItem {
     callerBlacklisted: false,
     calledAt: null,
     source: 'UPLOADED',
+    language: 'vi',
     createdAt: '2026-10-10T06:15:30Z',
     durationSeconds: 150.2,
     analysis: null,
@@ -68,6 +69,8 @@ function analysis(overrides: Partial<Analysis> = {}): Analysis {
     completedAt: '2026-10-10T06:16:02Z',
     transcript: 'a lô mình là bên bộ công an ạ',
     language: 'vi',
+    languageSource: 'USER',
+    languageConfirmationRequired: false,
     riskScore: 97,
     riskLevel: 'HIGH',
     confidence: 0.98,
@@ -127,6 +130,43 @@ beforeEach(() => {
 });
 
 describe('Kết quả: hoàn tất', () => {
+  it('hiện ngôn ngữ của cuộc gọi', async () => {
+    await renderScreen();
+    expect(await screen.findByText('Tiếng Việt')).toBeTruthy();
+  });
+
+  it('cuộc gọi tiếng Anh tự nhận: ghi "Tiếng Anh (tự nhận)"', async () => {
+    api.getHistoryItem.mockResolvedValue(
+      historyItem({
+        language: 'auto',
+        analysis: {
+          id: 'a1', status: 'COMPLETED', language: 'en', languageConfirmationRequired: false, errorCode: null,
+          errorMessage: null, completedAt: null, riskScore: 96, riskLevel: 'HIGH', confidence: 0.9, indicators: [],
+          transcript: null, details: null,
+        },
+      }),
+    );
+    await renderScreen();
+    expect(await screen.findByText('Tiếng Anh (tự nhận)')).toBeTruthy();
+    expect(screen.queryByText(/không chắc cuộc gọi nói tiếng gì/)).toBeNull();
+  });
+
+  it('AI không chắc ngôn ngữ: nhắc người dùng gửi lại với đúng ngôn ngữ', async () => {
+    api.getHistoryItem.mockResolvedValue(
+      historyItem({
+        language: 'auto',
+        analysis: {
+          id: 'a1', status: 'COMPLETED', language: 'vi', languageConfirmationRequired: true, errorCode: null,
+          errorMessage: null, completedAt: null, riskScore: 5, riskLevel: 'LOW', confidence: 0.5, indicators: [],
+          transcript: null, details: null,
+        },
+      }),
+    );
+    await renderScreen();
+    expect(await screen.findByText('Tiếng Việt (tự nhận)')).toBeTruthy();
+    expect(screen.getByText(/không chắc cuộc gọi nói tiếng gì/)).toBeTruthy();
+  });
+
   it('mức HIGH: nhãn, điểm, lời khuyên, dấu hiệu kèm giải thích, transcript', async () => {
     await renderScreen();
 

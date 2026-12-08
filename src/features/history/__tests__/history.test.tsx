@@ -92,6 +92,8 @@ function summary(overrides: Partial<AnalysisSummary> = {}): AnalysisSummary {
     indicators: ['LEGAL_THREAT', 'SECRECY_DEMAND', 'URGENCY', 'OTP_REQUEST'],
     transcript: null,
     details: null,
+    language: 'vi',
+    languageConfirmationRequired: false,
     ...overrides,
   };
 }
@@ -103,6 +105,7 @@ function call(overrides: Partial<HistoryItem> = {}): HistoryItem {
     callerBlacklisted: false,
     calledAt: null,
     source: 'UPLOADED',
+    language: 'vi',
     createdAt: new Date(2026, 9, 10, 13, 15).toISOString(),
     durationSeconds: 150.2,
     analysis: summary(),
@@ -112,6 +115,18 @@ function call(overrides: Partial<HistoryItem> = {}): HistoryItem {
 }
 
 describe('CallRow', () => {
+  it('cuộc gọi tiếng Anh ghi "Tiếng Anh"; tiếng Việt (mặc định) thì không ghi', async () => {
+    const english = call({ language: 'en', analysis: summary({ language: 'en' }) });
+    await render(<CallRow call={english} onPress={jest.fn()} />);
+    expect(screen.getByText('10/10/2026 13:15 · 2 phút 30 giây · Tiếng Anh')).toBeTruthy();
+  });
+
+  it('chọn tự nhận: theo ngôn ngữ AI đã dùng', async () => {
+    const auto = call({ language: 'auto', analysis: summary({ language: 'en' }) });
+    await render(<CallRow call={auto} onPress={jest.fn()} />);
+    expect(screen.getByText(/· Tiếng Anh$/)).toBeTruthy();
+  });
+
   it('cuộc gọi đã phân tích: số, mức, ngày giờ, thời lượng, hai dấu hiệu đầu và "+N"', async () => {
     const onPress = jest.fn();
     await render(<CallRow call={call()} onPress={onPress} />);
