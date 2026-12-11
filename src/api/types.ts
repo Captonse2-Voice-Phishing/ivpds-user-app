@@ -172,6 +172,12 @@ export interface HistoryItem {
   callId: string;
   callerNumber: string | null;
   callerBlacklisted: boolean;
+  // Lý do số người gọi bị chặn; null nếu không bị chặn hoặc không ghi lý do.
+  callerBlacklistReason: string | null;
+  // Trạng thái báo cáo của chính người dùng về số người gọi; null nếu chưa báo cáo.
+  callerReportStatus: ReportStatus | null;
+  // Cuộc gọi này đang được gắn vào một báo cáo còn chờ duyệt.
+  inPendingReport: boolean;
   calledAt: string | null;
   source: CallSource;
   language: CallLanguage;
@@ -214,6 +220,8 @@ export interface BlacklistReport {
   status: ReportStatus;
   createdAt: string;
   reviewedAt: string | null;
+  // Số này hiện có đang bị chặn không (báo cáo đã duyệt mà sau đó được gỡ chặn thì là false).
+  numberBlacklisted: boolean;
 }
 
 // Thông báo

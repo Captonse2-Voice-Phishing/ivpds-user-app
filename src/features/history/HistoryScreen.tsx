@@ -5,6 +5,7 @@ import { toApiError } from '../../api/errors';
 import type { HistoryItem } from '../../api/types';
 import { Card, Chip, EmptyState, ErrorState, IconButton, Screen, Skeleton, SwipeToDelete } from '../../components';
 import { apiErrorMessage } from '../../constants/errors';
+import { DELETE_IN_REPORT_WARNING } from '../../constants/reports';
 import type { MainTabScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 import { CallRow } from './CallRow';
@@ -38,7 +39,8 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
   };
 
   const confirmDelete = (call: HistoryItem) => {
-    Alert.alert('Xóa cuộc gọi', 'Ghi âm và kết quả phân tích của cuộc gọi này sẽ bị xóa vĩnh viễn.', [
+    const message = 'Ghi âm và kết quả phân tích của cuộc gọi này sẽ bị xóa vĩnh viễn.';
+    Alert.alert('Xóa cuộc gọi', call.inPendingReport ? `${message}\n\n${DELETE_IN_REPORT_WARNING}` : message, [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',

@@ -46,6 +46,9 @@ function historyItem(overrides: Partial<HistoryItem> = {}): HistoryItem {
     callId: CALL_ID,
     callerNumber: '+84901234567',
     callerBlacklisted: false,
+    callerBlacklistReason: null,
+    callerReportStatus: null,
+    inPendingReport: false,
     calledAt: null,
     source: 'UPLOADED',
     language: 'vi',
@@ -216,13 +219,43 @@ describe('Kết quả: hoàn tất', () => {
     expect(await screen.findByText('BRAND_NEW_SIGNAL')).toBeTruthy();
   });
 
-  it('số trong danh sách đen: có dải đỏ và ẩn nút báo cáo', async () => {
-    api.getHistoryItem.mockResolvedValue(historyItem({ callerBlacklisted: true }));
+  it('số trong danh sách đen: dải đỏ kèm lý do và ẩn nút báo cáo', async () => {
+    api.getHistoryItem.mockResolvedValue(
+      historyItem({ callerBlacklisted: true, callerBlacklistReason: 'Giả danh công an' }),
+    );
     await renderScreen();
 
-    expect(await screen.findByText('Số này nằm trong danh sách đen')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Số này nằm trong danh sách chặn vì lừa đảo (lý do: Giả danh công an). Hãy cẩn thận, dù kết quả phân tích ra sao.',
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Báo cáo số này')).toBeNull();
     expect(screen.getByText('Phân tích lại')).toBeTruthy();
+  });
+
+  it('số bị chặn nhưng audio được đánh giá thấp: vẫn hiện cảnh báo số bị chặn', async () => {
+    api.getHistoryItem.mockResolvedValue(historyItem({ callerBlacklisted: true }));
+    api.getLatestAnalysis.mockResolvedValue(analysis({ riskScore: 3, riskLevel: 'LOW', indicators: [] }));
+    await renderScreen();
+
+    expect(await screen.findByText('Chưa thấy dấu hiệu')).toBeTruthy();
+    expect(
+      screen.getByText('Số này nằm trong danh sách chặn vì lừa đảo. Hãy cẩn thận, dù kết quả phân tích ra sao.'),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['PENDING', 'Bạn đã báo cáo số này · Đang chờ duyệt'],
+    ['APPROVED', 'Bạn đã báo cáo số này · Đã được duyệt'],
+    ['REJECTED', 'Bạn đã báo cáo số này · Không được duyệt'],
+  ] as const)('đã báo cáo số này (%s): hiện trạng thái thay cho nút, bấm mở "Báo cáo của tôi"', async (status, text) => {
+    api.getHistoryItem.mockResolvedValue(historyItem({ callerReportStatus: status }));
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByText(text));
+    expect(screen.queryByText('Báo cáo số này')).toBeNull();
+    expect(navigation.navigate).toHaveBeenCalledWith('MyReports');
   });
 
   it('không có số người gọi: hiện "Không rõ số" và ẩn nút báo cáo', async () => {
@@ -269,6 +302,17 @@ describe('Kết quả: đang phân tích', () => {
     expect(screen.queryByText(/%/)).toBeNull();
     expect(screen.queryByText('Xóa')).toBeNull();
     expect(screen.queryByText('Phân tích lại')).toBeNull();
+  });
+
+  it('đang phân tích mà số đã bị chặn: cảnh báo hiện ngay, không chờ kết quả', async () => {
+    api.getHistoryItem.mockResolvedValue(historyItem({ callerBlacklisted: true }));
+    api.getLatestAnalysis.mockResolvedValue(
+      analysis({ status: 'PENDING', riskScore: null, riskLevel: null, indicators: null, transcript: null }),
+    );
+    await renderScreen();
+
+    expect(await screen.findByText('Đang phân tích cuộc gọi…')).toBeTruthy();
+    expect(screen.getByText(/Số này nằm trong danh sách chặn vì lừa đảo/)).toBeTruthy();
   });
 
   it('PROCESSING rồi COMPLETED: tự hỏi lại, hiện kết quả và rung cảnh báo', async () => {
@@ -394,12 +438,23 @@ describe('Kết quả: phân tích lại và xóa', () => {
     });
   }
 
+  it('xóa cuộc gọi đang gắn với báo cáo chờ duyệt: hộp xác nhận cảnh báo thêm', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    api.getHistoryItem.mockResolvedValue(historyItem({ inPendingReport: true, callerReportStatus: 'PENDING' }));
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByText('Xóa'));
+    expect(alertSpy.mock.calls[0][1]).toContain('quản trị viên không còn nghe được ghi âm');
+    alertSpy.mockRestore();
+  });
+
   it('xóa: phải xác nhận; "Hủy" thì không xóa', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderScreen();
 
     await fireEvent.press(await screen.findByText('Xóa'));
     expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][1]).not.toContain('báo cáo');
     expect(api.deleteCall).not.toHaveBeenCalled();
     await pressAlertButton(alertSpy, 'Hủy');
     expect(api.deleteCall).not.toHaveBeenCalled();

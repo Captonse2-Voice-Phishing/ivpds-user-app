@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Alert, Animated, Easing, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { toApiError } from '../../api/errors';
-import type { Analysis, HistoryItem } from '../../api/types';
+import type { Analysis } from '../../api/types';
 import { Button, Card, EmptyState, ErrorState, Icon, Notice, Screen, Skeleton } from '../../components';
 import { analysisErrorInfo, apiErrorMessage } from '../../constants/errors';
+import { blacklistedCallerNotice, DELETE_IN_REPORT_WARNING, MY_REPORT_STATUS_TEXT } from '../../constants/reports';
 import type { RootStackScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 import { CallAudioCard } from './CallAudioCard';
@@ -33,7 +34,8 @@ export function CallResultScreen({ navigation, route }: RootStackScreenProps<'Ca
   };
 
   const confirmDelete = () => {
-    Alert.alert('Xóa cuộc gọi', 'Ghi âm và kết quả phân tích của cuộc gọi này sẽ bị xóa vĩnh viễn.', [
+    const message = 'Ghi âm và kết quả phân tích của cuộc gọi này sẽ bị xóa vĩnh viễn.';
+    Alert.alert('Xóa cuộc gọi', call.data?.inPendingReport ? `${message}\n\n${DELETE_IN_REPORT_WARNING}` : message, [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',
@@ -90,9 +92,14 @@ export function CallResultScreen({ navigation, route }: RootStackScreenProps<'Ca
       edges={STACK_EDGES}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
     >
+      {/* Số đã bị chặn vì lừa đảo: luôn nhắc, kể cả khi đang phân tích, phân tích lỗi hay kết quả là an toàn. */}
+      {item.callerBlacklisted ? (
+        <Notice tone="danger" icon="ban" message={blacklistedCallerNotice(item.callerBlacklistReason)} />
+      ) : null}
+
       {/* Đã có kết quả thì vẫn hiện nó dù một lần hỏi lại vừa lỗi (ví dụ chập chờn mạng). */}
       {analysis.data ? (
-        <AnalysisSections analysis={analysis.data} call={item} onRetry={startAnalysis} retrying={reanalyze.isPending} />
+        <AnalysisSections analysis={analysis.data} onRetry={startAnalysis} retrying={reanalyze.isPending} />
       ) : analysis.isPending ? (
         <Card>
           <Skeleton height={36} width="60%" />
@@ -127,7 +134,15 @@ export function CallResultScreen({ navigation, route }: RootStackScreenProps<'Ca
       {/* Đang phân tích thì backend không cho phân tích lại hay xóa (ANALYSIS_IN_PROGRESS). */}
       {!running && !analysis.isPending ? (
         <View style={styles.actions}>
-          {analysis.data?.status === 'COMPLETED' && item.callerNumber && !item.callerBlacklisted ? (
+          {/* Đã báo cáo số này rồi: hiện trạng thái báo cáo thay cho nút (bấm để mở "Báo cáo của tôi"). */}
+          {item.callerReportStatus ? (
+            <Button
+              title={MY_REPORT_STATUS_TEXT[item.callerReportStatus]}
+              variant="ghost"
+              icon="flag"
+              onPress={() => navigation.navigate('MyReports')}
+            />
+          ) : analysis.data?.status === 'COMPLETED' && item.callerNumber && !item.callerBlacklisted ? (
             <Button
               title="Báo cáo số này"
               variant="secondary"
@@ -164,13 +179,12 @@ export function CallResultScreen({ navigation, route }: RootStackScreenProps<'Ca
 
 interface AnalysisSectionsProps {
   analysis: Analysis;
-  call: HistoryItem;
   onRetry: () => void;
   retrying: boolean;
 }
 
 // Phần đầu màn hình, đổi theo trạng thái của lần phân tích.
-function AnalysisSections({ analysis, call, onRetry, retrying }: AnalysisSectionsProps) {
+function AnalysisSections({ analysis, onRetry, retrying }: AnalysisSectionsProps) {
   if (isAnalysisRunning(analysis.status)) {
     return (
       <Card style={styles.centeredCard}>
@@ -208,9 +222,6 @@ function AnalysisSections({ analysis, call, onRetry, retrying }: AnalysisSection
       ) : (
         <Notice tone="neutral" message="Hệ thống chưa đưa ra được mức rủi ro cho cuộc gọi này." />
       )}
-      {call.callerBlacklisted ? (
-        <Notice tone="danger" icon="ban" message="Số này nằm trong danh sách đen" />
-      ) : null}
       <IndicatorsCard indicators={analysis.indicators ?? []} />
       {analysis.transcript ? <TranscriptCard transcript={analysis.transcript} /> : null}
     </>

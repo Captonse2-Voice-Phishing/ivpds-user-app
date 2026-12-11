@@ -8,7 +8,7 @@ import { queryKeys } from '../../api/queryKeys';
 import type { BlacklistReport, SubmitReportRequest } from '../../api/types';
 import { Button, Card, Icon, Notice, Screen, TextField } from '../../components';
 import { apiErrorMessage } from '../../constants/errors';
-import { REPORT_ERRORS, REPORT_REASON_MAX_LENGTH } from '../../constants/reports';
+import { REPORT_AUDIO_NOTICE, REPORT_ERRORS, REPORT_REASON_MAX_LENGTH } from '../../constants/reports';
 import type { RootStackScreenProps } from '../../navigation/types';
 import { colors, typography } from '../../theme';
 
@@ -98,6 +98,7 @@ export function ReportNumberScreen({ navigation, route }: RootStackScreenProps<'
         hint={`${reason.length}/${REPORT_REASON_MAX_LENGTH}`}
       />
       <Notice message="Quản trị viên sẽ xem xét báo cáo trước khi chặn số." />
+      {fromCall ? <Notice message={REPORT_AUDIO_NOTICE} /> : null}
       {formError ? <Notice tone="danger" message={formError} /> : null}
       <Button title="Gửi báo cáo" icon="flag" onPress={submit} loading={report.isPending} />
     </Screen>
