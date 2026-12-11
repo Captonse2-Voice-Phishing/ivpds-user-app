@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { Alert } from 'react-native';
 
 import * as blacklistApi from '../../../api/blacklist';
 import { ApiError } from '../../../api/errors';
 import type { BlacklistReport, PageResponse } from '../../../api/types';
+import { REPORT_AUDIO_NOTICE } from '../../../constants/reports';
 import type { MainTabScreenProps, RootStackScreenProps } from '../../../navigation/types';
 import { LookupScreen } from '../../lookup/LookupScreen';
 import { MyReportsScreen } from '../MyReportsScreen';
@@ -16,6 +18,7 @@ jest.mock('../../../api/blacklist', () => ({
   lookupNumber: jest.fn(),
   submitReport: jest.fn(),
   getMyReports: jest.fn(),
+  withdrawReport: jest.fn(),
 }));
 
 const api = jest.mocked(blacklistApi);
@@ -57,6 +60,7 @@ function report(overrides: Partial<BlacklistReport> = {}): BlacklistReport {
     status: 'PENDING',
     createdAt: new Date(2026, 9, 10, 13, 20).toISOString(),
     reviewedAt: null,
+    numberBlacklisted: false,
     ...overrides,
   };
 }
@@ -148,6 +152,8 @@ describe('Báo cáo số', () => {
     const phone = screen.getByLabelText('Số điện thoại');
     expect(phone.props.value).toBe('+84901234567');
     expect(phone.props.editable).toBe(false);
+    // Gắn cuộc gọi vào báo cáo thì người dùng được báo trước là quản trị viên có thể nghe ghi âm.
+    expect(screen.getByText(REPORT_AUDIO_NOTICE)).toBeTruthy();
 
     await fireEvent.changeText(screen.getByLabelText('Lý do (không bắt buộc)'), '  Tự xưng công an  ');
     await fireEvent.press(screen.getByRole('button', { name: 'Gửi báo cáo' }));
@@ -161,6 +167,7 @@ describe('Báo cáo số', () => {
     api.submitReport.mockResolvedValue(report());
     await renderReport({ phoneNumber: '+84901234567' });
     expect(screen.getByLabelText('Số điện thoại').props.editable).not.toBe(false);
+    expect(screen.queryByText(REPORT_AUDIO_NOTICE)).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Gửi báo cáo' }));
     await waitFor(() => expect(api.submitReport).toHaveBeenCalled());
@@ -231,11 +238,11 @@ describe('Báo cáo của tôi', () => {
     return renderWithClient(<MyReportsScreen {...props} />);
   }
 
-  it('ba trạng thái có nhãn riêng: Chờ duyệt, Đã chặn, Không được duyệt', async () => {
+  it('ba trạng thái có nhãn riêng: Chờ duyệt, Đã duyệt, Không được duyệt', async () => {
     api.getMyReports.mockResolvedValue(
       page([
         report({ id: 'r1', phoneNumber: '+84900000001', status: 'PENDING' }),
-        report({ id: 'r2', phoneNumber: '+84900000002', status: 'APPROVED', reason: null }),
+        report({ id: 'r2', phoneNumber: '+84900000002', status: 'APPROVED', reason: null, numberBlacklisted: true }),
         report({ id: 'r3', phoneNumber: '+84900000003', status: 'REJECTED' }),
       ]),
     );
@@ -243,11 +250,72 @@ describe('Báo cáo của tôi', () => {
 
     expect(await screen.findByText('+84900000001')).toBeTruthy();
     expect(screen.getByText('Chờ duyệt')).toBeTruthy();
-    expect(screen.getByText('Đã chặn')).toBeTruthy();
+    expect(screen.getByText('Đã duyệt')).toBeTruthy();
+    expect(screen.getByText('Đang bị chặn')).toBeTruthy();
+    expect(screen.queryByText('Số này hiện đã được quản trị viên gỡ chặn.')).toBeNull();
     expect(screen.getByText('Không được duyệt')).toBeTruthy();
     expect(screen.getAllByText('Báo cáo lúc 10/10/2026 13:20')).toHaveLength(3);
     // Hai báo cáo có lý do, một không.
     expect(screen.getAllByText('Tự xưng công an')).toHaveLength(2);
+  });
+
+  it('báo cáo đã duyệt nhưng số đã được gỡ chặn: nói rõ thay vì ghi "Đang bị chặn"', async () => {
+    api.getMyReports.mockResolvedValue(
+      page([report({ id: 'r2', phoneNumber: '+84900000002', status: 'APPROVED', numberBlacklisted: false })]),
+    );
+    await renderMyReports();
+
+    expect(await screen.findByText('Đã duyệt')).toBeTruthy();
+    expect(screen.queryByText('Đang bị chặn')).toBeNull();
+    expect(screen.getByText('Số này hiện đã được quản trị viên gỡ chặn.')).toBeTruthy();
+  });
+
+  it('chỉ báo cáo chờ duyệt có nút rút lại; xác nhận xong thì gọi API và tải lại danh sách', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    api.getMyReports.mockResolvedValue(
+      page([
+        report({ id: 'r1', phoneNumber: '+84900000001', status: 'PENDING' }),
+        report({ id: 'r2', phoneNumber: '+84900000002', status: 'APPROVED' }),
+        report({ id: 'r3', phoneNumber: '+84900000003', status: 'REJECTED' }),
+      ]),
+    );
+    api.withdrawReport.mockResolvedValue(undefined);
+    await renderMyReports();
+
+    expect(await screen.findByText('+84900000001')).toBeTruthy();
+    expect(screen.getAllByText('Rút lại báo cáo')).toHaveLength(1);
+    await fireEvent.press(screen.getByText('Rút lại báo cáo'));
+
+    // Chưa xác nhận thì chưa gọi API.
+    expect(api.withdrawReport).not.toHaveBeenCalled();
+    const [title, message, buttons] = alert.mock.calls[0];
+    expect(title).toBe('Rút lại báo cáo');
+    expect(message).toContain('+84900000001');
+    const confirm = buttons?.find((button) => button.text === 'Rút lại');
+    await act(async () => confirm?.onPress?.());
+
+    await waitFor(() => expect(api.withdrawReport).toHaveBeenCalledWith('r1'));
+    await waitFor(() => expect(api.getMyReports).toHaveBeenCalledTimes(2));
+    alert.mockRestore();
+  });
+
+  it('rút lại khi quản trị viên vừa duyệt: báo lỗi tiếng Việt', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    api.getMyReports.mockResolvedValue(page([report({ id: 'r1', status: 'PENDING' })]));
+    api.withdrawReport.mockRejectedValue(new ApiError({ code: 'REPORT_ALREADY_REVIEWED', status: 409 }));
+    await renderMyReports();
+
+    await fireEvent.press(await screen.findByText('Rút lại báo cáo'));
+    const confirm = alert.mock.calls[0][2]?.find((button) => button.text === 'Rút lại');
+    await act(async () => confirm?.onPress?.());
+
+    await waitFor(() =>
+      expect(alert).toHaveBeenLastCalledWith(
+        'Không rút lại được',
+        'Báo cáo này đã được xử lý nên không rút lại được.',
+      ),
+    );
+    alert.mockRestore();
   });
 
   it('chưa có báo cáo: trạng thái rỗng', async () => {

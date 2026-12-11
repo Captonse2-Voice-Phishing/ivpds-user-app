@@ -1,14 +1,14 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { getMyReports } from '../../api/blacklist';
+import { getMyReports, withdrawReport } from '../../api/blacklist';
 import { toApiError } from '../../api/errors';
 import { queryKeys } from '../../api/queryKeys';
 import type { BlacklistReport, PageResponse } from '../../api/types';
-import { Card, EmptyState, ErrorState, Screen, Skeleton, Tag } from '../../components';
+import { Button, Card, EmptyState, ErrorState, Screen, Skeleton, Tag } from '../../components';
 import { apiErrorMessage } from '../../constants/errors';
-import { REPORT_STATUS } from '../../constants/reports';
+import { REPORT_STATUS, WITHDRAW_ERRORS } from '../../constants/reports';
 import type { RootStackScreenProps } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 import { formatDateTime } from '../../utils/format';
@@ -29,6 +29,26 @@ export function MyReportsScreen({ navigation }: RootStackScreenProps<'MyReports'
   const refresh = () => {
     setRefreshing(true);
     void reports.refetch().finally(() => setRefreshing(false));
+  };
+
+  const queryClient = useQueryClient();
+  const withdraw = useMutation({
+    mutationFn: (reportId: string) => withdrawReport(reportId),
+    // Thành công hay lỗi (ví dụ quản trị viên vừa duyệt) đều tải lại danh sách để thấy trạng thái mới.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.reports.all }),
+    onError: (error) =>
+      Alert.alert('Không rút lại được', apiErrorMessage(toApiError(error), WITHDRAW_ERRORS)),
+  });
+
+  const confirmWithdraw = (report: BlacklistReport) => {
+    Alert.alert(
+      'Rút lại báo cáo',
+      `Báo cáo số ${report.phoneNumber} sẽ bị xóa và quản trị viên không còn xem hay nghe ghi âm đính kèm. Cuộc gọi của bạn vẫn được giữ.`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        { text: 'Rút lại', style: 'destructive', onPress: () => withdraw.mutate(report.id) },
+      ],
+    );
   };
 
   if (reports.isPending) {
@@ -62,7 +82,13 @@ export function MyReportsScreen({ navigation }: RootStackScreenProps<'MyReports'
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={items.length === 0 ? styles.emptyList : styles.list}
-        renderItem={({ item }) => <ReportRow report={item} />}
+        renderItem={({ item }) => (
+          <ReportRow
+            report={item}
+            onWithdraw={confirmWithdraw}
+            withdrawing={withdraw.isPending && withdraw.variables === item.id}
+          />
+        )}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
         onEndReachedThreshold={0.4}
         onEndReached={() => {
@@ -85,16 +111,39 @@ export function MyReportsScreen({ navigation }: RootStackScreenProps<'MyReports'
   );
 }
 
-function ReportRow({ report }: { report: BlacklistReport }) {
+function ReportRow({
+  report,
+  onWithdraw,
+  withdrawing,
+}: {
+  report: BlacklistReport;
+  onWithdraw: (report: BlacklistReport) => void;
+  withdrawing: boolean;
+}) {
   const status = REPORT_STATUS[report.status] ?? { label: report.status, tone: 'neutral' as const };
   return (
     <Card>
       <View style={styles.rowHeader}>
         <Text style={[typography.bodyStrong, styles.flex]}>{report.phoneNumber}</Text>
         <Tag label={status.label} tone={status.tone} />
+        {/* Tình trạng hiện tại của số, có thể khác lúc duyệt (quản trị viên chặn trực tiếp hoặc gỡ chặn sau). */}
+        {report.numberBlacklisted ? <Tag label="Đang bị chặn" tone="danger" /> : null}
       </View>
       <Text style={typography.small}>Báo cáo lúc {formatDateTime(report.createdAt)}</Text>
       {report.reason ? <Text style={typography.body}>{report.reason}</Text> : null}
+      {report.status === 'APPROVED' && !report.numberBlacklisted ? (
+        <Text style={typography.small}>Số này hiện đã được quản trị viên gỡ chặn.</Text>
+      ) : null}
+      {/* Chỉ báo cáo còn chờ duyệt mới rút lại được. */}
+      {report.status === 'PENDING' ? (
+        <Button
+          title="Rút lại báo cáo"
+          variant="danger"
+          icon="arrow-undo-outline"
+          loading={withdrawing}
+          onPress={() => onWithdraw(report)}
+        />
+      ) : null}
     </Card>
   );
 }

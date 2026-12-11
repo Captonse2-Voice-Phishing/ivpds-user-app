@@ -20,6 +20,11 @@ export async function submitReport(body: SubmitReportRequest): Promise<Blacklist
   return response.data;
 }
 
+// Rút lại một báo cáo còn chờ duyệt; báo cáo đã xử lý trả 409 REPORT_ALREADY_REVIEWED.
+export async function withdrawReport(reportId: string): Promise<void> {
+  await apiClient.delete(`${BLACKLIST}/reports/${reportId}`);
+}
+
 export async function getMyReports(page: number): Promise<PageResponse<BlacklistReport>> {
   const response = await apiClient.get<PageResponse<BlacklistReport>>(`${BLACKLIST}/reports`, {
     params: { page, size: REPORTS_PAGE_SIZE },
