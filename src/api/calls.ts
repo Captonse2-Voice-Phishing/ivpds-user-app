@@ -4,7 +4,7 @@ import { useSessionStore } from '../auth/sessionStore';
 import { apiClient, refreshAccessToken } from './client';
 import { API_PREFIX, API_URL } from './config';
 import { ApiError, NETWORK_ERROR } from './errors';
-import type { Analysis, Call, CallSource, HistoryItem } from './types';
+import type { Analysis, Call, CallLanguage, CallSource, HistoryItem } from './types';
 
 // Tải file lớn qua mạng chậm cần lâu hơn nhiều so với request thường.
 const UPLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -14,6 +14,8 @@ export interface UploadCallInput {
   source: Extract<CallSource, 'RECORDED' | 'UPLOADED'>;
   callerNumber?: string;
   calledAt?: Date;
+  // Không gửi thì backend dùng tiếng Việt.
+  language?: CallLanguage;
 }
 
 interface UploadCallOptions {
@@ -30,6 +32,7 @@ export async function uploadCall(input: UploadCallInput, options: UploadCallOpti
   form.append('source', input.source);
   if (input.callerNumber) form.append('callerNumber', input.callerNumber);
   if (input.calledAt) form.append('calledAt', input.calledAt.toISOString());
+  if (input.language) form.append('language', input.language);
 
   const response = await apiClient.post<Call>(`${API_PREFIX}/calls`, form, {
     headers: { 'Content-Type': 'multipart/form-data' },

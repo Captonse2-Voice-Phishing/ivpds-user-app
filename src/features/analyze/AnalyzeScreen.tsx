@@ -13,7 +13,9 @@ import {
   TextField,
 } from '../../components';
 import { apiErrorMessage } from '../../constants/errors';
+import { CALL_LANGUAGE_OPTIONS } from '../../constants/languages';
 import type { MainTabScreenProps } from '../../navigation/types';
+import { useCallLanguageStore } from '../../settings/callLanguageStore';
 import { spacing, typography } from '../../theme';
 import type { SelectedAudio } from '../../utils/audioFile';
 import { FilePanel } from './FilePanel';
@@ -47,6 +49,9 @@ export function AnalyzeScreen({ navigation, route }: MainTabScreenProps<'Analyze
   const [calledAt, setCalledAt] = useState<Date | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // Lựa chọn ngôn ngữ được nhớ cho lần gửi sau.
+  const language = useCallLanguageStore((state) => state.language);
+  const setLanguage = useCallLanguageStore((state) => state.setLanguage);
 
   const { upload, isUploading, progress, cancel } = useUploadCall();
   const audio = mode === 'record' ? recorded : picked;
@@ -61,6 +66,7 @@ export function AnalyzeScreen({ navigation, route }: MainTabScreenProps<'Analyze
         source: audio.source,
         callerNumber: callerNumber.trim() || undefined,
         calledAt: calledAt ?? undefined,
+        language,
       },
       {
         onSuccess: (call) => {
@@ -103,6 +109,16 @@ export function AnalyzeScreen({ navigation, route }: MainTabScreenProps<'Analyze
       ) : (
         <FilePanel key={formVersion} value={picked} onChange={setPicked} disabled={isUploading} />
       )}
+
+      <Card>
+        <Text style={typography.title}>Ngôn ngữ cuộc gọi</Text>
+        <Segmented options={CALL_LANGUAGE_OPTIONS} value={language} onChange={setLanguage} disabled={isUploading} />
+        {language === 'auto' ? (
+          <Text style={typography.small}>
+            Hệ thống tự nhận tiếng Việt hay tiếng Anh. Nếu không chắc, cuộc gọi được phân tích bằng tiếng Việt.
+          </Text>
+        ) : null}
+      </Card>
 
       <Card>
         <Text style={typography.title}>Thông tin thêm</Text>

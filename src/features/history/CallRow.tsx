@@ -4,6 +4,7 @@ import type { HistoryItem } from '../../api/types';
 import { Icon, RiskTag, Tag } from '../../components';
 import { UNKNOWN_CALLER_LABEL } from '../../constants/calls';
 import { indicatorInfo } from '../../constants/indicators';
+import { ANALYSED_LANGUAGE_LABELS } from '../../constants/languages';
 import { RISK_LEVELS } from '../../constants/risk';
 import { cardShadow, colors, radius, spacing, toneColors, typography } from '../../theme';
 import { formatDateTime, formatDuration } from '../../utils/format';
@@ -43,6 +44,10 @@ export function CallRow({ call, onPress }: CallRowProps) {
   const extra = indicators.length - shown.length;
   const duration = formatDuration(call.durationSeconds);
   const when = formatDateTime(call.calledAt ?? call.createdAt);
+  // Tiếng Việt là mặc định nên chỉ ghi ngôn ngữ khi là tiếng Anh.
+  const language = call.analysis?.language ?? (call.language === 'auto' ? null : call.language);
+  const languageNote = language === 'en' ? ANALYSED_LANGUAGE_LABELS.en : null;
+  const meta = [when, duration, languageNote].filter(Boolean).join(' · ');
 
   return (
     <Pressable
@@ -66,7 +71,7 @@ export function CallRow({ call, onPress }: CallRowProps) {
           </View>
           <StatusTag call={call} />
         </View>
-        <Text style={typography.small}>{duration ? `${when} · ${duration}` : when}</Text>
+        <Text style={typography.small}>{meta}</Text>
         {shown.length > 0 ? (
           <Text style={styles.indicators} numberOfLines={2}>
             {shown.join(' · ')}

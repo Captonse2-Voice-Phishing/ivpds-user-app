@@ -7,6 +7,12 @@ export type ReportStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type NotificationType = 'HIGH_RISK_CALL' | 'SUSPICIOUS_CALL' | 'BLACKLISTED_CALLER';
 export type DevicePlatform = 'ANDROID' | 'IOS';
 export type UserStatus = 'ACTIVE' | 'LOCKED';
+// Ngôn ngữ người dùng chọn cho cuộc gọi; 'auto' để AI service tự nhận.
+export type CallLanguage = 'vi' | 'en' | 'auto';
+// Ngôn ngữ thực sự dùng để phân tích.
+export type AnalysedLanguage = 'vi' | 'en';
+// USER: người dùng chọn; AUTO: AI tự nhận; FALLBACK: không chắc nên dùng mặc định; DEFAULT: không chọn.
+export type LanguageSource = 'USER' | 'DEFAULT' | 'AUTO' | 'FALLBACK';
 
 export interface PageResponse<T> {
   items: T[];
@@ -111,6 +117,7 @@ export interface Call {
   callerNumber: string | null;
   calledAt: string | null;
   source: CallSource;
+  language: CallLanguage;
   createdAt: string;
   audio: CallAudio | null;
 }
@@ -133,7 +140,10 @@ export interface Analysis {
   startedAt: string | null;
   completedAt: string | null;
   transcript: string | null;
-  language: string | null;
+  language: AnalysedLanguage | null;
+  languageSource: LanguageSource | null;
+  // AI không chắc ngôn ngữ (chọn auto): nên hỏi lại người dùng.
+  languageConfirmationRequired: boolean | null;
   riskScore: number | null;
   riskLevel: RiskLevel | null;
   confidence: number | null;
@@ -145,6 +155,8 @@ export interface Analysis {
 export interface AnalysisSummary {
   id: string;
   status: AnalysisStatus;
+  language: AnalysedLanguage | null;
+  languageConfirmationRequired: boolean;
   errorCode: string | null;
   errorMessage: string | null;
   completedAt: string | null;
@@ -162,6 +174,7 @@ export interface HistoryItem {
   callerBlacklisted: boolean;
   calledAt: string | null;
   source: CallSource;
+  language: CallLanguage;
   createdAt: string;
   durationSeconds: number | null;
   analysis: AnalysisSummary | null;
@@ -174,6 +187,7 @@ export interface HistoryQuery {
   from?: string;
   to?: string;
   callerNumber?: string;
+  language?: CallLanguage;
   page?: number;
   size?: number;
 }
