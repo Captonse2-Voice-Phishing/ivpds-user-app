@@ -53,6 +53,20 @@ export interface AuthResponse {
   user: UserSummary;
 }
 
+// Đăng ký khi backend bật duyệt tài khoản (REGISTRATION_REQUIRE_APPROVAL): HTTP 202, chưa có token,
+// tài khoản đang bị khóa cho tới khi quản trị viên mở khóa.
+export interface RegistrationPending {
+  code: 'ACCOUNT_PENDING_APPROVAL';
+  message: string;
+  user: UserSummary;
+}
+
+export type RegisterResult = AuthResponse | RegistrationPending;
+
+export function isRegistrationPending(result: RegisterResult): result is RegistrationPending {
+  return (result as RegistrationPending).code === 'ACCOUNT_PENDING_APPROVAL';
+}
+
 export interface RegisterRequest {
   email: string;
   password: string;

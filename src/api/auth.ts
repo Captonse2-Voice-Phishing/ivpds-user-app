@@ -5,13 +5,15 @@ import type {
   ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
+  RegisterResult,
   ResetPasswordRequest,
 } from './types';
 
 const AUTH = `${API_PREFIX}/auth`;
 
-export async function register(body: RegisterRequest): Promise<AuthResponse> {
-  const response = await publicClient.post<AuthResponse>(`${AUTH}/register`, body);
+// 201: kèm token, đăng nhập luôn. 202: tài khoản chờ quản trị viên duyệt, không có token.
+export async function register(body: RegisterRequest): Promise<RegisterResult> {
+  const response = await publicClient.post<RegisterResult>(`${AUTH}/register`, body);
   return response.data;
 }
 
