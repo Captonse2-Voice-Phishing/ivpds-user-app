@@ -90,7 +90,11 @@ describe('Đăng nhập', () => {
 
   it.each([
     ['INVALID_CREDENTIALS', 401, 'Email hoặc mật khẩu không đúng'],
-    ['ACCOUNT_LOCKED', 403, 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'],
+    [
+      'ACCOUNT_LOCKED',
+      403,
+      'Tài khoản đang bị khóa hoặc chờ quản trị viên duyệt. Vui lòng liên hệ quản trị viên.',
+    ],
     ['NETWORK_ERROR', null, 'Không kết nối được máy chủ. Hãy kiểm tra mạng.'],
   ])('%s: hiện câu tiếng Việt, không bắt đầu phiên', async (code, status, message) => {
     login.mockRejectedValue(new ApiError({ code, status, message: 'English message' }));

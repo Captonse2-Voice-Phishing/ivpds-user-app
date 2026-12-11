@@ -15,7 +15,8 @@ import { validateEmail } from '../../utils/validation';
 
 const LOGIN_ERRORS = {
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng',
-  ACCOUNT_LOCKED: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+  // Backend trả cùng mã cho tài khoản bị khóa và tài khoản mới đăng ký đang chờ duyệt.
+  ACCOUNT_LOCKED: 'Tài khoản đang bị khóa hoặc chờ quản trị viên duyệt. Vui lòng liên hệ quản trị viên.',
 };
 
 // Ở màn hình này ô mật khẩu chỉ có thể sai vì bỏ trống.

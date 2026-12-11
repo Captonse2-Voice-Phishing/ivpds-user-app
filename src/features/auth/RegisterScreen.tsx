@@ -4,6 +4,7 @@ import { type TextInput } from 'react-native';
 
 import * as authApi from '../../api/auth';
 import { toApiError } from '../../api/errors';
+import { isRegistrationPending } from '../../api/types';
 import { startSession } from '../../auth/session';
 import { Button, Notice, Screen, TextField } from '../../components';
 import { apiErrorMessage } from '../../constants/errors';
@@ -16,6 +17,9 @@ import {
   validateOptionalRegisterPhone,
   validatePasswordConfirm,
 } from '../../utils/validation';
+
+export const PENDING_APPROVAL_NOTICE =
+  'Đăng ký thành công. Tài khoản đang chờ quản trị viên duyệt; bạn đăng nhập được sau khi được duyệt.';
 
 export function RegisterScreen({ navigation }: RootStackScreenProps<'Register'>) {
   const [fullName, setFullName] = useState('');
@@ -31,10 +35,16 @@ export function RegisterScreen({ navigation }: RootStackScreenProps<'Register'>)
   const passwordRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
-  // Đăng ký xong backend trả luôn token: vào thẳng ứng dụng.
+  // Đăng ký xong: có token thì vào thẳng ứng dụng; tài khoản phải chờ duyệt thì quay về Đăng nhập kèm lời nhắn.
   const register = useMutation({
     mutationFn: authApi.register,
-    onSuccess: startSession,
+    onSuccess: async (result) => {
+      if (isRegistrationPending(result)) {
+        navigation.popTo('Login', { notice: PENDING_APPROVAL_NOTICE });
+        return;
+      }
+      await startSession(result);
+    },
     onError: (error) => {
       const apiError = toApiError(error);
       if (apiError.code === 'EMAIL_ALREADY_REGISTERED') {
