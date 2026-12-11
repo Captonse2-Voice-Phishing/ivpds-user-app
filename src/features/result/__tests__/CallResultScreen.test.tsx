@@ -151,7 +151,7 @@ describe('Kết quả: hoàn tất', () => {
     );
     await renderScreen();
     expect(await screen.findByText('Tiếng Anh (tự nhận)')).toBeTruthy();
-    expect(screen.queryByText(/không chắc cuộc gọi nói tiếng gì/)).toBeNull();
+    expect(screen.queryByText(/không nhận ra chắc chắn cuộc gọi nói tiếng Việt hay tiếng Anh/)).toBeNull();
   });
 
   it('AI không chắc ngôn ngữ: nhắc người dùng gửi lại với đúng ngôn ngữ', async () => {
@@ -167,7 +167,7 @@ describe('Kết quả: hoàn tất', () => {
     );
     await renderScreen();
     expect(await screen.findByText('Tiếng Việt (tự nhận)')).toBeTruthy();
-    expect(screen.getByText(/không chắc cuộc gọi nói tiếng gì/)).toBeTruthy();
+    expect(screen.getByText(/không nhận ra chắc chắn cuộc gọi nói tiếng Việt hay tiếng Anh/)).toBeTruthy();
   });
 
   it('mức HIGH: nhãn, điểm, lời khuyên, dấu hiệu kèm giải thích, transcript', async () => {

@@ -108,7 +108,7 @@ export function CallInfoCard({ call }: { call: HistoryItem }) {
       {call.analysis?.languageConfirmationRequired ? (
         <Notice
           tone="warning"
-          message="Hệ thống không chắc cuộc gọi nói tiếng gì nên đã phân tích bằng tiếng Việt. Nếu sai, hãy gửi lại và chọn đúng ngôn ngữ."
+          message="Hệ thống không nhận ra chắc chắn cuộc gọi nói tiếng Việt hay tiếng Anh nên đã phân tích bằng tiếng Việt. Kết quả có thể chưa chính xác; hãy thử gửi đoạn ghi âm rõ và dài hơn."
         />
       ) : null}
     </Card>

@@ -6,7 +6,6 @@ import * as callsApi from '../../../api/calls';
 import { ApiError } from '../../../api/errors';
 import type { Call } from '../../../api/types';
 import type { MainTabScreenProps } from '../../../navigation/types';
-import { useCallLanguageStore } from '../../../settings/callLanguageStore';
 import { AnalyzeScreen } from '../AnalyzeScreen';
 
 // Lỗi từ máy chủ khi tải lên (file quá lớn, nội dung không phải âm thanh, kho lưu trữ
@@ -75,7 +74,6 @@ const CREATED: Call = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useCallLanguageStore.setState({ language: 'vi' });
 });
 
 describe('Chọn file', () => {
@@ -136,7 +134,7 @@ describe('Gửi phân tích', () => {
       source: 'UPLOADED',
       callerNumber: '0901 234 567',
       calledAt: undefined,
-      language: 'vi',
+      language: 'auto',
     });
     // Gửi xong form được dọn sạch.
     expect(screen.queryByText('cuoc-goi.mp3')).toBeNull();
@@ -204,34 +202,12 @@ describe('Gửi phân tích', () => {
 });
 
 describe('Ngôn ngữ cuộc gọi', () => {
-  it('mặc định tiếng Việt', async () => {
-    await renderAnalyze();
-    expect(screen.getByRole('tab', { name: 'Tiếng Việt' }).props.accessibilityState.selected).toBe(true);
-  });
-
-  it('chọn English: gửi language=en và nhớ lựa chọn cho lần sau', async () => {
-    pickerReturns('call.wav', 2000, 'audio/wav');
-    uploadCall.mockResolvedValue({ ...CREATED, language: 'en' });
-    await renderAnalyze();
-    await fireEvent.press(screen.getByRole('tab', { name: 'English' }));
-    await pickFile();
-    await screen.findByText('call.wav');
-    await fireEvent.press(screen.getByRole('button', { name: 'Gửi phân tích' }));
-
-    await waitFor(() => expect(uploadCall).toHaveBeenCalled());
-    expect(uploadCall.mock.calls[0][0].language).toBe('en');
-    expect(useCallLanguageStore.getState().language).toBe('en');
-    // Mở lại màn hình: vẫn là English.
-    await renderAnalyze();
-    expect(screen.getAllByRole('tab', { name: 'English' }).at(-1)?.props.accessibilityState.selected).toBe(true);
-  });
-
-  it('chọn Tự nhận: gửi language=auto và giải thích cách xử lý khi không chắc', async () => {
+  it('không có bộ chọn ngôn ngữ; luôn gửi language=auto để hệ thống tự nhận', async () => {
     pickerReturns('call.wav', 2000, 'audio/wav');
     uploadCall.mockResolvedValue({ ...CREATED, language: 'auto' });
     await renderAnalyze();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Tự nhận' }));
-    expect(screen.getByText(/Nếu không chắc, cuộc gọi được phân tích bằng tiếng Việt/)).toBeTruthy();
+    expect(screen.queryByText('Ngôn ngữ cuộc gọi')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'English' })).toBeNull();
     await pickFile();
     await screen.findByText('call.wav');
     await fireEvent.press(screen.getByRole('button', { name: 'Gửi phân tích' }));
