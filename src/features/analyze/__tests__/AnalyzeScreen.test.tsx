@@ -38,11 +38,11 @@ const navigation = { navigate: jest.fn() };
 let queryClient: QueryClient;
 afterEach(() => queryClient?.clear());
 
-async function renderAnalyze(mode: 'record' | 'file' = 'file') {
+async function renderAnalyze(mode: 'record' | 'file' = 'file', extra: { callerNumber?: string; calledAt?: number } = {}) {
   queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const props = {
     navigation,
-    route: { key: 'Analyze', name: 'Analyze', params: { mode } },
+    route: { key: 'Analyze', name: 'Analyze', params: { mode, ...extra } },
   } as unknown as MainTabScreenProps<'Analyze'>;
   await render(
     <QueryClientProvider client={queryClient}>
@@ -231,4 +231,11 @@ describe('Ghi âm: quyền micro', () => {
     expect(await screen.findByText(/Bạn đã tắt quyền micro/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Mở Cài đặt' })).toBeTruthy();
   });
+});
+
+it('đi từ lịch sử cuộc gọi của máy: điền sẵn số và thời điểm gọi', async () => {
+  const calledAt = new Date(2026, 11, 12, 10, 30);
+  await renderAnalyze('file', { callerNumber: '+84901111222', calledAt: calledAt.getTime() });
+  expect(screen.getByLabelText('Số điện thoại người gọi').props.value).toBe('+84901111222');
+  expect(screen.getByText(/12\/12\/2026 10:30/)).toBeTruthy();
 });

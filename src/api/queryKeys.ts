@@ -19,6 +19,7 @@ export const queryKeys = {
   },
   reports: { all: ['reports'] as const },
   blacklist: {
+    shared: ['blacklist', 'shared'] as const,
     lookup: (phoneNumber: string) => ['blacklist', 'lookup', phoneNumber] as const,
   },
   profile: ['profile'] as const,

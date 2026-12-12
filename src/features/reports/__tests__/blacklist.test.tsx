@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import * as blacklistApi from '../../../api/blacklist';
 import { ApiError } from '../../../api/errors';
 import type { BlacklistReport, PageResponse } from '../../../api/types';
+import { useCallAlertStore } from '../../../callAlerts/callAlertStore';
 import { REPORT_AUDIO_NOTICE } from '../../../constants/reports';
 import type { MainTabScreenProps, RootStackScreenProps } from '../../../navigation/types';
 import { LookupScreen } from '../../lookup/LookupScreen';
@@ -20,6 +21,8 @@ jest.mock('../../../api/blacklist', () => ({
   getMyReports: jest.fn(),
   withdrawReport: jest.fn(),
 }));
+
+jest.mock('../../../../modules/call-guard', () => ({ CallGuard: { readStore: () => null, writeStore: jest.fn() } }));
 
 const api = jest.mocked(blacklistApi);
 const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
@@ -79,13 +82,13 @@ describe('Tra cứu số điện thoại', () => {
       phoneNumber: '+84901234567',
       blacklisted: true,
       reason: 'Giả danh công an',
-      since: new Date(2026, 9, 9, 9, 0).toISOString(),
+      since: new Date(2026, 9, 9, 9, 0).toISOString(), community: null
     });
     await renderLookup();
     await fireEvent.changeText(screen.getByLabelText('Số điện thoại'), ' 090 123 4567 ');
     await fireEvent.press(screen.getByRole('button', { name: 'Tra cứu' }));
 
-    expect(await screen.findByText('Số này nằm trong danh sách đen')).toBeTruthy();
+    expect(await screen.findByText('Số lừa đảo đã được kiểm chứng')).toBeTruthy();
     expect(api.lookupNumber).toHaveBeenCalledWith('090 123 4567');
     expect(screen.getByText('+84901234567')).toBeTruthy();
     expect(screen.getByText('Lý do: Giả danh công an')).toBeTruthy();
@@ -94,7 +97,7 @@ describe('Tra cứu số điện thoại', () => {
   });
 
   it('số chưa bị chặn: thẻ xanh, nhắc "không có nghĩa là an toàn", nút báo cáo mang số đã chuẩn hóa', async () => {
-    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null });
+    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null, community: null });
     await renderLookup();
     await fireEvent.changeText(screen.getByLabelText('Số điện thoại'), '0987654321');
     await fireEvent.press(screen.getByRole('button', { name: 'Tra cứu' }));
@@ -113,12 +116,12 @@ describe('Tra cứu số điện thoại', () => {
 
     expect(await screen.findByText('Số điện thoại không hợp lệ')).toBeTruthy();
     expect(screen.queryByText('Chưa có trong danh sách đen')).toBeNull();
-    expect(screen.queryByText('Số này nằm trong danh sách đen')).toBeNull();
+    expect(screen.queryByText('Số lừa đảo đã được kiểm chứng')).toBeNull();
   });
 
   it('mất mạng: câu tiếng Việt và nút thử lại', async () => {
     api.lookupNumber.mockRejectedValueOnce(new ApiError({ code: 'NETWORK_ERROR' }));
-    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null });
+    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null, community: null });
     await renderLookup();
     await fireEvent.changeText(screen.getByLabelText('Số điện thoại'), '0987654321');
     await fireEvent.press(screen.getByRole('button', { name: 'Tra cứu' }));
@@ -129,12 +132,42 @@ describe('Tra cứu số điện thoại', () => {
   });
 
   it('mở từ Trang chủ kèm số: điền sẵn và tra luôn', async () => {
-    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null });
+    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null, community: null });
     await renderLookup('0987654321');
 
     expect(await screen.findByText('Chưa có trong danh sách đen')).toBeTruthy();
     expect(api.lookupNumber).toHaveBeenCalledWith('0987654321');
     expect(screen.getByLabelText('Số điện thoại').props.value).toBe('0987654321');
+  });
+
+  it('người dùng khác đã chia sẻ: hiện số người, lý do và nhắc là chưa kiểm chứng', async () => {
+    api.lookupNumber.mockResolvedValue({
+      phoneNumber: '+84987654321',
+      blacklisted: false,
+      reason: null,
+      since: null,
+      community: {
+        userCount: 3,
+        categories: [{ category: 'SCAM', userCount: 2 }, { category: 'SPAM', userCount: 1 }],
+      },
+    });
+    await renderLookup('0987654321');
+
+    expect(await screen.findByText('3 người dùng khác đã đưa số này vào danh sách đen')).toBeTruthy();
+    expect(screen.getByText('Lý do: Lừa đảo (2), Spam (1)')).toBeTruthy();
+    expect(screen.getByText(/chưa được quản trị viên kiểm chứng/)).toBeTruthy();
+    expect(screen.queryByText('Số lừa đảo đã được kiểm chứng')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Báo cáo số này' })).toBeTruthy();
+  });
+
+  it('số nằm trong danh sách riêng: nói rõ, dù danh sách chung không có', async () => {
+    useCallAlertStore.getState().savePrivate('+84987654321', ['DEBT_COLLECTION'], '');
+    api.lookupNumber.mockResolvedValue({ phoneNumber: '+84987654321', blacklisted: false, reason: null, since: null, community: null });
+    await renderLookup('0987654321');
+
+    expect(await screen.findByText('Số này nằm trong danh sách đen của bạn: Đòi nợ')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Sửa trong danh sách đen của tôi'));
+    expect(navigation.navigate).toHaveBeenCalledWith('PrivateNumber', { phoneNumber: '+84987654321' });
   });
 
   it('liên kết "Báo cáo của tôi"', async () => {

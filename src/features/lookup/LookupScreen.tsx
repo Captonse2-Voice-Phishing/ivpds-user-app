@@ -2,11 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { CallGuard } from '../../../modules/call-guard';
 import { lookupNumber } from '../../api/blacklist';
 import { toApiError } from '../../api/errors';
 import { queryKeys } from '../../api/queryKeys';
 import type { BlacklistLookup } from '../../api/types';
-import { Button, Card, ErrorState, Icon, Screen, Skeleton, TextField } from '../../components';
+import { useCallAlertStore } from '../../callAlerts/callAlertStore';
+import { Button, Card, ErrorState, Icon, Notice, Screen, Skeleton, TextField } from '../../components';
+import { categoryLabel } from '../../constants/blockCategories';
 import { apiErrorMessage } from '../../constants/errors';
 import type { MainTabScreenProps } from '../../navigation/types';
 import { colors, radius, spacing, toneColors, typography } from '../../theme';
@@ -20,9 +23,9 @@ export function LookupScreen({ navigation, route }: MainTabScreenProps<'Lookup'>
 
   // Trang chủ chuyển sang kèm một số mới: điền sẵn và tra luôn.
   const requested = route.params?.phoneNumber;
-  const [appliedRequest, setAppliedRequest] = useState(requested);
-  if (requested !== appliedRequest) {
-    setAppliedRequest(requested);
+  const [appliedRequest, setAppliedRequest] = useState(route.params);
+  if (route.params !== appliedRequest) {
+    setAppliedRequest(route.params);
     if (requested) {
       setInput(requested);
       setSubmitted(requested.trim());
@@ -91,6 +94,12 @@ export function LookupScreen({ navigation, route }: MainTabScreenProps<'Lookup'>
           onReport={() => navigation.navigate('ReportNumber', { phoneNumber: lookup.data.phoneNumber })}
         />
       ) : null}
+      {CallGuard && lookup.data && !invalidNumber && !emptyError ? (
+        <PrivateListStatus
+          phoneNumber={lookup.data.phoneNumber}
+          onEdit={() => navigation.navigate('PrivateNumber', { phoneNumber: lookup.data.phoneNumber })}
+        />
+      ) : null}
 
       <View style={styles.footer}>
         <Button
@@ -104,8 +113,37 @@ export function LookupScreen({ navigation, route }: MainTabScreenProps<'Lookup'>
   );
 }
 
+// Danh sách riêng nằm trên máy, backend không biết: phải nói rõ để kết quả ở trên không gây hiểu nhầm.
+function PrivateListStatus({ phoneNumber, onEdit }: { phoneNumber: string; onEdit: () => void }) {
+  const entry = useCallAlertStore((state) => state.privateNumbers[phoneNumber]);
+  return (
+    <>
+      {entry ? (
+        <Notice
+          tone="warning"
+          icon="ban"
+          message={`Số này nằm trong danh sách đen của bạn${entry.label ? `: ${entry.label}` : '.'}`}
+        />
+      ) : null}
+      <Button
+        title={entry ? 'Sửa trong danh sách đen của tôi' : 'Thêm vào danh sách đen của tôi'}
+        variant="secondary"
+        icon="ban-outline"
+        onPress={onEdit}
+      />
+    </>
+  );
+}
+
 function LookupResult({ result, onReport }: { result: BlacklistLookup; onReport: () => void }) {
-  const palette = toneColors[result.blacklisted ? 'danger' : 'success'];
+  const community = result.blacklisted ? null : result.community;
+  const tone = result.blacklisted ? 'danger' : community ? 'warning' : 'success';
+  const palette = toneColors[tone];
+  const title = result.blacklisted
+    ? 'Số lừa đảo đã được kiểm chứng'
+    : community
+      ? `${community.userCount} người dùng khác đã đưa số này vào danh sách đen`
+      : 'Chưa có trong danh sách đen';
 
   return (
     <View
@@ -113,10 +151,10 @@ function LookupResult({ result, onReport }: { result: BlacklistLookup; onReport:
       accessibilityLiveRegion="polite"
     >
       <View style={styles.resultHeader}>
-        <Icon name={result.blacklisted ? 'ban' : 'checkmark-circle'} size={36} color={palette.solid} />
+        <Icon name={result.blacklisted ? 'ban' : community ? 'people' : 'checkmark-circle'} size={36} color={palette.solid} />
         <View style={styles.flex}>
           <Text style={[styles.resultTitle, { color: palette.text }]}>
-            {result.blacklisted ? 'Số này nằm trong danh sách đen' : 'Chưa có trong danh sách đen'}
+            {title}
           </Text>
           {/* Số hiển thị đúng như backend trả (+84…). */}
           <Text style={typography.bodyStrong}>{result.phoneNumber}</Text>
@@ -125,12 +163,22 @@ function LookupResult({ result, onReport }: { result: BlacklistLookup; onReport:
 
       {result.blacklisted ? (
         <>
+          <Text style={typography.body}>Quản trị viên đã xem xét và đưa số này vào danh sách đen chung.</Text>
           {result.reason ? <Text style={typography.body}>Lý do: {result.reason}</Text> : null}
           {result.since ? <Text style={typography.body}>Từ ngày {formatDate(result.since)}</Text> : null}
         </>
       ) : (
         <>
-          <Text style={typography.small}>Điều này không có nghĩa số này an toàn.</Text>
+          {community && community.categories.length > 0 ? (
+            <Text style={typography.body}>
+              Lý do: {community.categories.map((item) => `${categoryLabel(item.category)} (${item.userCount})`).join(', ')}
+            </Text>
+          ) : null}
+          <Text style={typography.small}>
+            {community
+              ? 'Thông tin do người dùng chia sẻ, chưa được quản trị viên kiểm chứng.'
+              : 'Điều này không có nghĩa số này an toàn.'}
+          </Text>
           <Button title="Báo cáo số này" variant="secondary" icon="flag-outline" onPress={onReport} />
         </>
       )}

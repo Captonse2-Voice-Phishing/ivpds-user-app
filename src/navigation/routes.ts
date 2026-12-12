@@ -18,6 +18,9 @@ export const ROUTES: Record<RouteName, { title: string }> = {
   Notifications: { title: 'Thông báo' },
   ReportNumber: { title: 'Báo cáo số' },
   MyReports: { title: 'Báo cáo của tôi' },
+  PhoneCalls: { title: 'Cuộc gọi gần đây' },
+  PrivateBlacklist: { title: 'Danh sách đen của tôi' },
+  PrivateNumber: { title: 'Số trong danh sách đen' },
   EditProfile: { title: 'Sửa hồ sơ' },
   ChangePassword: { title: 'Đổi mật khẩu' },
 };

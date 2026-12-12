@@ -6,6 +6,9 @@ import { LoginScreen } from '../features/auth/LoginScreen';
 import { RegisterScreen } from '../features/auth/RegisterScreen';
 import { ResetPasswordScreen } from '../features/auth/ResetPasswordScreen';
 import { NotificationsScreen } from '../features/notifications/NotificationsScreen';
+import { PhoneCallsScreen } from '../features/phoneCalls/PhoneCallsScreen';
+import { PrivateBlacklistScreen } from '../features/privateBlacklist/PrivateBlacklistScreen';
+import { PrivateNumberScreen } from '../features/privateBlacklist/PrivateNumberScreen';
 import { ChangePasswordScreen } from '../features/profile/ChangePasswordScreen';
 import { EditProfileScreen } from '../features/profile/EditProfileScreen';
 import { MyReportsScreen } from '../features/reports/MyReportsScreen';
@@ -38,6 +41,9 @@ export function RootNavigator() {
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: ROUTES.Notifications.title }} />
           <Stack.Screen name="ReportNumber" component={ReportNumberScreen} options={{ title: ROUTES.ReportNumber.title }} />
           <Stack.Screen name="MyReports" component={MyReportsScreen} options={{ title: ROUTES.MyReports.title }} />
+          <Stack.Screen name="PhoneCalls" component={PhoneCallsScreen} options={{ title: ROUTES.PhoneCalls.title }} />
+          <Stack.Screen name="PrivateBlacklist" component={PrivateBlacklistScreen} options={{ title: ROUTES.PrivateBlacklist.title }} />
+          <Stack.Screen name="PrivateNumber" component={PrivateNumberScreen} options={{ title: ROUTES.PrivateNumber.title }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: ROUTES.EditProfile.title }} />
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: ROUTES.ChangePassword.title }} />
         </>
