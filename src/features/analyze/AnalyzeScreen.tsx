@@ -28,13 +28,19 @@ const MODES = [
 ] as const;
 
 export function AnalyzeScreen({ navigation, route }: MainTabScreenProps<'Analyze'>) {
-  // Trang chủ có thể mở thẳng một trong hai lựa chọn.
-  const requestedMode = route.params?.mode;
-  const [mode, setMode] = useState<Mode>(requestedMode ?? 'record');
-  const [appliedRequest, setAppliedRequest] = useState(requestedMode);
-  if (requestedMode !== appliedRequest) {
-    setAppliedRequest(requestedMode);
-    if (requestedMode) setMode(requestedMode);
+  // Trang chủ có thể mở thẳng một trong hai lựa chọn; lịch sử cuộc gọi của máy gửi kèm số và thời điểm gọi.
+  const request = route.params;
+  const [mode, setMode] = useState<Mode>(request?.mode ?? 'record');
+  const [callerNumber, setCallerNumber] = useState(request?.callerNumber ?? '');
+  const [calledAt, setCalledAt] = useState<Date | null>(request?.calledAt ? new Date(request.calledAt) : null);
+  const [appliedRequest, setAppliedRequest] = useState(request);
+  if (request !== appliedRequest) {
+    setAppliedRequest(request);
+    if (request?.mode) setMode(request.mode);
+    if (request?.callerNumber) {
+      setCallerNumber(request.callerNumber);
+      setCalledAt(request.calledAt ? new Date(request.calledAt) : null);
+    }
   }
 
   // Giữ riêng bản ghi và file đã chọn để đổi qua lại không làm mất.
@@ -43,8 +49,6 @@ export function AnalyzeScreen({ navigation, route }: MainTabScreenProps<'Analyze
   const [recording, setRecording] = useState(false);
   // Tăng sau mỗi lần gửi xong để hai phần chọn âm thanh được tạo lại từ đầu.
   const [formVersion, setFormVersion] = useState(0);
-  const [callerNumber, setCallerNumber] = useState('');
-  const [calledAt, setCalledAt] = useState<Date | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 

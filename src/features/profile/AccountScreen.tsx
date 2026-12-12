@@ -1,20 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, AppState, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, AppState, Linking, StyleSheet, Text, View } from 'react-native';
 
+import { CallGuard } from '../../../modules/call-guard';
 import { toApiError } from '../../api/errors';
 import { getProfile, updateProfile } from '../../api/profile';
 import { queryKeys } from '../../api/queryKeys';
 import type { UserProfile } from '../../api/types';
 import { logout } from '../../auth/session';
 import { useSessionStore } from '../../auth/sessionStore';
-import { Button, Card, Icon, Notice, Screen, type IconName } from '../../components';
+import { Button, Card, Notice, Screen } from '../../components';
 import { apiErrorMessage } from '../../constants/errors';
 import type { MainTabScreenProps } from '../../navigation/types';
 import { getPushPermission, registerPushDevice, type PushPermission } from '../../push/pushNotifications';
-import { colors, spacing, touchTarget, typography } from '../../theme';
+import { colors, spacing, typography } from '../../theme';
 import { givenName } from '../../utils/name';
+import { CallAlertSettings } from './CallAlertSettings';
+import { LinkRow, SwitchRow } from './SettingRows';
 
 export function AccountScreen({ navigation }: MainTabScreenProps<'Account'>) {
   const queryClient = useQueryClient();
@@ -123,9 +126,21 @@ export function AccountScreen({ navigation }: MainTabScreenProps<'Account'>) {
         <LinkRow icon="key-outline" label="Đổi mật khẩu" onPress={() => navigation.navigate('ChangePassword')} />
       </Group>
 
+      {CallGuard ? (
+        <Group title="Cuộc gọi đến">
+          <CallAlertSettings />
+          <LinkRow icon="call-outline" label="Cuộc gọi gần đây" onPress={() => navigation.navigate('PhoneCalls')} />
+          <LinkRow
+            icon="ban-outline"
+            label="Danh sách đen của tôi"
+            onPress={() => navigation.navigate('PrivateBlacklist')}
+          />
+        </Group>
+      ) : null}
+
       <Group title="Cảnh báo">
         <SwitchRow
-          label="Cảnh báo khi số gọi đến nằm trong danh sách đen"
+          label="Báo khi cuộc gọi đã gửi phân tích là từ số trong danh sách đen"
           value={profile.data?.blacklistAlertEnabled ?? false}
           disabled={!profile.data}
           onChange={(enabled) => toggleAlert.mutate(enabled)}
@@ -173,54 +188,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-interface LinkRowProps {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  // Có giá trị thì dòng này mở/đóng một phần nội dung thay vì chuyển màn hình.
-  expanded?: boolean;
-}
-
-function LinkRow({ icon, label, onPress, expanded }: LinkRowProps) {
-  const trailing: IconName = expanded === undefined ? 'chevron-forward' : expanded ? 'chevron-up' : 'chevron-down';
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-    >
-      <Icon name={icon} size={24} color={colors.primary} />
-      <Text style={[typography.body, styles.flex]}>{label}</Text>
-      <Icon name={trailing} size={22} color={colors.textSecondary} />
-    </Pressable>
-  );
-}
-
-interface SwitchRowProps {
-  label: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-  disabled?: boolean;
-}
-
-function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps) {
-  return (
-    <View style={styles.row}>
-      <Text style={[typography.body, styles.flex]}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        accessibilityLabel={label}
-        trackColor={{ true: colors.primary, false: colors.border }}
-        thumbColor={colors.surface}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   muted: { ...typography.body, color: colors.textSecondary },
@@ -234,7 +201,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { fontSize: 32, fontWeight: '700', color: colors.textOnPrimary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget },
-  rowPressed: { opacity: 0.6 },
   about: { gap: spacing.xs, paddingLeft: spacing.xl + spacing.md },
 });

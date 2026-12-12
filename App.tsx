@@ -10,6 +10,7 @@ import { toApiError } from './src/api/errors';
 import { queryClient } from './src/api/queryClient';
 import { restoreSession } from './src/auth/bootstrap';
 import { useSessionStore } from './src/auth/sessionStore';
+import { CallAlertSession } from './src/callAlerts/CallAlertSession';
 import { ErrorState, Screen } from './src/components';
 import { apiErrorMessage } from './src/constants/errors';
 import { BootScreen } from './src/features/auth/BootScreen';
@@ -48,6 +49,7 @@ function SessionGate() {
     <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       <RootNavigator />
       {status === 'signedIn' ? <PushSession /> : null}
+      {status === 'signedIn' ? <CallAlertSession /> : null}
     </NavigationContainer>
   );
 }

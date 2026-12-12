@@ -109,27 +109,27 @@ describe('Tài khoản', () => {
   it('công tắc cảnh báo danh sách đen: đổi ngay khi gạt và gửi đúng một trường', async () => {
     api.updateProfile.mockResolvedValue({ ...PROFILE, blacklistAlertEnabled: false });
     await renderAccount();
-    const toggle = await screen.findByLabelText('Cảnh báo khi số gọi đến nằm trong danh sách đen');
+    const toggle = await screen.findByLabelText('Báo khi cuộc gọi đã gửi phân tích là từ số trong danh sách đen');
     await waitFor(() => expect(toggle.props.value).toBe(true));
 
     await fireEvent(toggle, 'valueChange', false);
 
     await waitFor(() => expect(api.updateProfile.mock.calls[0][0]).toEqual({ blacklistAlertEnabled: false }));
     await waitFor(() =>
-      expect(screen.getByLabelText('Cảnh báo khi số gọi đến nằm trong danh sách đen').props.value).toBe(false),
+      expect(screen.getByLabelText('Báo khi cuộc gọi đã gửi phân tích là từ số trong danh sách đen').props.value).toBe(false),
     );
   });
 
   it('công tắc cảnh báo: backend lỗi thì hoàn lại và báo lỗi', async () => {
     api.updateProfile.mockRejectedValue(new ApiError({ code: 'NETWORK_ERROR' }));
     await renderAccount();
-    const toggle = await screen.findByLabelText('Cảnh báo khi số gọi đến nằm trong danh sách đen');
+    const toggle = await screen.findByLabelText('Báo khi cuộc gọi đã gửi phân tích là từ số trong danh sách đen');
     await waitFor(() => expect(toggle.props.value).toBe(true));
 
     await fireEvent(toggle, 'valueChange', false);
 
     expect(await screen.findByText('Không kết nối được máy chủ. Hãy kiểm tra mạng.')).toBeTruthy();
-    expect(screen.getByLabelText('Cảnh báo khi số gọi đến nằm trong danh sách đen').props.value).toBe(true);
+    expect(screen.getByLabelText('Báo khi cuộc gọi đã gửi phân tích là từ số trong danh sách đen').props.value).toBe(true);
   });
 
   it('thông báo đẩy không dùng được (Expo Go): công tắc bị khóa, có dòng giải thích', async () => {

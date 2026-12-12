@@ -1,3 +1,5 @@
+import type { BlockCategory } from '../constants/blockCategories';
+
 // Kiểu dữ liệu theo API của backend IVPDS. Trường không có giá trị là null, không bị bỏ đi.
 
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -213,11 +215,27 @@ export interface HistoryQuery {
 }
 
 // Danh sách đen và báo cáo
+// Danh sách số đang bị chặn để so ngay trên máy; `version` đổi khi danh sách đổi.
+export interface ActiveNumbers {
+  version: string;
+  numbers: { phoneNumber: string; reason: string | null }[];
+}
+
 export interface BlacklistLookup {
   phoneNumber: string;
   blacklisted: boolean;
   reason: string | null;
   since: string | null;
+  // Những người dùng khác nói gì về số này, chưa kiểm chứng. null nếu số đã bị chặn hoặc không ai chia sẻ.
+  community: {
+    userCount: number;
+    categories: { category: BlockCategory; userCount: number }[];
+  } | null;
+}
+
+export interface SharedNumber {
+  phoneNumber: string;
+  categories: BlockCategory[];
 }
 
 export interface SubmitReportRequest {

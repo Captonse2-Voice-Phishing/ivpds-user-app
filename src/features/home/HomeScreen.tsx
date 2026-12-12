@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { CallGuard } from '../../../modules/call-guard';
 import { toApiError } from '../../api/errors';
 import { getUnreadCount } from '../../api/notifications';
 import { queryKeys } from '../../api/queryKeys';
@@ -106,6 +107,14 @@ export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
           maxLength={30}
         />
         <Button title="Tra cứu" icon="search" variant="secondary" onPress={lookup} />
+        {CallGuard ? (
+          <Button
+            title="Chọn từ cuộc gọi gần đây"
+            icon="call-outline"
+            variant="ghost"
+            onPress={() => navigation.navigate('PhoneCalls')}
+          />
+        ) : null}
       </Card>
 
       {/* Gần đây */}
